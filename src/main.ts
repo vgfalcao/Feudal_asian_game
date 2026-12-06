@@ -4,8 +4,8 @@ import { describeClue, validateMystery, type Clue, type Mystery } from "../share
 import { SAMPLE_MYSTERY } from "../shared/sample-mystery";
 import { Camera } from "./game/camera";
 import { drawPerson, markVisited } from "./game/person";
-import { GROUND_BOTTOM, GROUND_TOP, WORLD_HEIGHT, WORLD_WIDTH, buildScroll } from "./game/scroll";
-import { seeded } from "./game/rng";
+import { PEOPLE_BAND, WORLD_HEIGHT, WORLD_WIDTH, artResolution, buildScroll } from "./game/scroll";
+import { seeded } from "./art/ink";
 
 const hud = document.getElementById("hud")!;
 
@@ -77,16 +77,22 @@ function renderSolved(state: GameState, onNew: () => void): void {
 
 async function main(): Promise<void> {
   const app = new Application();
-  await app.init({ resizeTo: window, background: 0x2b2620, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
+  await app.init({ resizeTo: window, background: 0x2f2524, antialias: true, autoDensity: true, resolution: window.devicePixelRatio });
   document.getElementById("app")!.appendChild(app.canvas);
 
+  hud.innerHTML = "<p>Pintando o rolo…</p>";
+  const res = artResolution();
   const world = new Container();
   app.stage.addChild(world);
-  const { root, people } = buildScroll();
+  const { root, people } = await buildScroll();
   world.addChild(root);
 
-  const camera = new Camera(app, world, { worldWidth: WORLD_WIDTH, worldHeight: WORLD_HEIGHT });
+  const camera = new Camera(app, world, { worldWidth: WORLD_WIDTH, worldHeight: WORLD_HEIGHT, maxScale: res + 0.5, bottomInset: () => hud.offsetHeight });
+  new ResizeObserver(() => camera.refresh()).observe(hud);
   camera.showStart();
+  // Atalho de depuração: ?cam=x,y,zoom centraliza a câmera num ponto do rolo.
+  const cam = new URLSearchParams(location.search).get("cam")?.split(",").map(Number);
+  if (cam && cam.length === 3 && cam.every(Number.isFinite)) camera.centerOn(cam[0]!, cam[1]!, cam[2]!);
 
   const startGame = async () => {
     hud.innerHTML = "<p>Pintando um novo mistério…</p>";
@@ -99,15 +105,15 @@ async function main(): Promise<void> {
     for (const p of [...mystery.suspeitos, ...mystery.testemunhas]) {
       const c = getCharacter(p.personagem)!;
       const loc = getLocation(p.local)!;
-      const sprite = drawPerson(c);
-      sprite.position.set(loc.x + 80 + rand() * (loc.width - 160), GROUND_TOP + 200 + rand() * (GROUND_BOTTOM - GROUND_TOP - 260));
+      const sprite = drawPerson(c, res);
+      sprite.position.set(loc.x + 80 + rand() * (loc.width - 160), PEOPLE_BAND.top + rand() * (PEOPLE_BAND.bottom - PEOPLE_BAND.top));
       sprite.zIndex = sprite.y;
       sprite.on("pointertap", () => {
         if (camera.wasDrag) return;
         const witness = mystery.testemunhas.find((w) => w.personagem === c.id);
         if (witness && !state.clues.has(c.id)) {
           state.clues.set(c.id, witness.pista);
-          markVisited(sprite);
+          markVisited(sprite, res);
         }
         renderPerson(
           state,
@@ -118,7 +124,7 @@ async function main(): Promise<void> {
               renderSolved(state, startGame);
             } else {
               state.wrongGuesses.add(c.id);
-              markVisited(sprite);
+              markVisited(sprite, res);
               renderPerson(state, c, () => {}, back);
             }
           },

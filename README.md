@@ -41,7 +41,8 @@ Modelo e esforço ficam em `wrangler.toml` (`CLAUDE_MODEL`, `CLAUDE_EFFORT`).
 | `shared/catalog.ts` | Catálogo fixo: atributos visuais, 6 locais e 14 personagens. |
 | `shared/mystery.ts` | Esquema do mistério (Zod) e o validador `validateMystery`. |
 | `shared/sample-mystery.ts` | Caso escrito à mão, usado offline e quando a IA falha. |
-| `src/game/` | PixiJS: rolo panorâmico (placeholders), câmera com pan/zoom/pinça, figuras. |
+| `src/art/` | Pintura procedural em Canvas 2D no estilo da referência: papel, folhagens, arquitetura e figuras. |
+| `src/game/` | PixiJS: monta o rolo em blocos, câmera com pan/zoom/pinça, figuras clicáveis. |
 | `worker/` | Cloudflare Worker que chama a API do Claude com saída estruturada. |
 | `tests/` | Testes do catálogo e do validador. |
 
@@ -54,3 +55,16 @@ Modelo e esforço ficam em `wrangler.toml` (`CLAUDE_MODEL`, `CLAUDE_EFFORT`).
   sozinha resolva o caso e que toda pista descarte alguém.
 - Se a IA errar, o Worker devolve os erros para ela corrigir (até 3 tentativas) e,
   se ainda falhar, entrega o caso de exemplo.
+
+## Estilo visual
+
+A arte segue a referência enviada (pintura panorâmica em nanquim fino com cor mineral suave),
+adaptada para o Japão feudal. Tudo é desenhado por código em `src/art/`:
+
+- Papel creme com trama horizontal fina e manchas de envelhecimento.
+- Cinco tipos de folhagem da referência: leque azul-esverdeado, zigue-zague ocre e salmão,
+  escamas ameixa, listras ardósia e lóbulos amarelos. Troncos grossos com nós e casca riscada.
+- Arquitetura japonesa com o mesmo tratamento: telhas densas com pontas redondas, madeira
+  salmão pontilhada, portas com tachas, mísulas azul e verde, escadarias de pedra.
+- O rolo é pintado em blocos de 1000 unidades (o Safari do iPhone limita o tamanho do canvas).
+- `?cam=x,y,zoom` na URL centraliza a câmera num ponto (útil para conferir a arte).

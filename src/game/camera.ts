@@ -4,6 +4,8 @@ export interface CameraOptions {
   worldWidth: number;
   worldHeight: number;
   maxScale?: number;
+  /** Altura coberta por painéis na base da tela (HUD), em pixels. */
+  bottomInset?: () => number;
 }
 
 /**
@@ -33,13 +35,22 @@ export class Camera {
     window.addEventListener("resize", () => this.clamp());
   }
 
+  /** Recalcula os limites (por exemplo, quando o HUD muda de altura). */
+  refresh(): void {
+    this.clamp();
+  }
+
   /** true se o último gesto foi um arrasto, para ignorar o "clique" no fim dele. */
   get wasDrag(): boolean {
     return this.dragDistance > 6;
   }
 
+  private get visibleHeight(): number {
+    return this.app.screen.height - (this.opts.bottomInset?.() ?? 0);
+  }
+
   get minScale(): number {
-    return this.app.screen.height / this.opts.worldHeight;
+    return this.visibleHeight / this.opts.worldHeight;
   }
 
   /** O rolo é lido da direita para a esquerda: começa mostrando a ponta direita. */
@@ -50,9 +61,10 @@ export class Camera {
     this.clamp();
   }
 
-  centerOn(worldX: number, worldY: number): void {
+  centerOn(worldX: number, worldY: number, zoom?: number): void {
+    if (zoom) this.world.scale.set(Math.min(this.maxScale, Math.max(this.minScale, zoom)));
     const s = this.world.scale.x;
-    this.world.position.set(this.app.screen.width / 2 - worldX * s, this.app.screen.height / 2 - worldY * s);
+    this.world.position.set(this.app.screen.width / 2 - worldX * s, this.visibleHeight / 2 - worldY * s);
     this.clamp();
   }
 
@@ -68,7 +80,8 @@ export class Camera {
   private clamp(): void {
     const s = Math.max(this.world.scale.x, this.minScale);
     if (s !== this.world.scale.x) this.world.scale.set(s);
-    const { width, height } = this.app.screen;
+    const { width } = this.app.screen;
+    const height = this.visibleHeight;
     const w = this.opts.worldWidth * s;
     const h = this.opts.worldHeight * s;
     this.world.x = w <= width ? (width - w) / 2 : Math.min(0, Math.max(width - w, this.world.x));
